@@ -1,0 +1,22 @@
+{
+  "repositories": [
+    {
+      "name": "auth-service",
+      "url": "https://github.com/your-org/auth-service.git",
+      "type": "provider",
+      "apis": [{ "endpoint": "/verify", "method": "GET" }]
+    },
+    {
+      "name": "user-service",
+      "url": "https://github.com/your-org/user-service.git",
+      "type": "consumer",
+      "dependencies": [{ "service": "auth-service", "endpoint": "/verify" }]
+    },
+    {
+      "name": "order-service",
+      "url": "https://github.com/your-org/order-service.git",
+      "type": "consumer",
+      "dependencies": [{ "service": "auth-service", "endpoint": "/verify" }]
+    }
+  ]
+}

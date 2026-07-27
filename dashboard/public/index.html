@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>ApiWatchdog</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <h1>ApiWatchdog</h1>
+    <p>AI-powered cross-repo dependency manager</p>
+  </header>
+
+  <main>
+    <section id="repos-panel">
+      <h2>Repositories</h2>
+      <div id="repo-list">Loading...</div>
+    </section>
+
+    <section id="analyze-panel">
+      <h2>Analyze a change</h2>
+      <form id="analyze-form">
+        <label>Provider repo name
+          <input type="text" name="providerName" value="auth-service" required />
+        </label>
+        <label>Endpoint
+          <input type="text" name="endpoint" value="/verify" required />
+        </label>
+        <label>Before (JSON)
+          <textarea name="before" rows="4">{"userId": 1, "username": "john"}</textarea>
+        </label>
+        <label>After (JSON)
+          <textarea name="after" rows="4">{"user": {"id": 1, "name": "john"}}</textarea>
+        </label>
+        <label class="checkbox">
+          <input type="checkbox" name="apply" />
+          Apply fixes and open PRs (otherwise dry run)
+        </label>
+        <button type="submit">Run analysis</button>
+      </form>
+      <pre id="analyze-result"></pre>
+    </section>
+
+    <section id="history-panel">
+      <h2>History</h2>
+      <div id="history-list">Loading...</div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

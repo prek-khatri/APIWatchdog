@@ -1,0 +1,23 @@
+{
+  "name": "apiwatchdog",
+  "version": "0.1.0",
+  "description": "AI-powered cross-repo dependency manager that detects breaking API changes, generates fixes, and opens pull requests.",
+  "main": "lib/cross-repo-analyzer.js",
+  "scripts": {
+    "test": "node scripts/demo.js",
+    "cross-repo": "node scripts/run-cross-repo.js",
+    "dashboard": "node dashboard/server.js",
+    "setup": "node scripts/setup.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.32.0",
+    "@octokit/rest": "^20.1.1",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.1",
+    "simple-git": "^3.27.0"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT"
+}
