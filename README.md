@@ -1,43 +1,47 @@
 # ApiWatchdog
 
-AI-powered cross-repo dependency manager
+Catches breaking API changes between your microservices before they hit production, then writes and opens the fixes for you — powered by Claude.
 
-Automatically detects breaking changes across microservices, generates fixes, and creates PRs. Uses Claude to understand code semantically and fix dependencies before they break production.
+## Why this exists
 
-## The Problem
+One team ships a schema change to their service, and a handful of other teams find out when their build breaks — or worse, when it breaks in prod. Someone then has to figure out which repos actually depend on the field that moved, hand-write a nearly identical patch in each one, and open a PR per service. It's mechanical, repetitive work that scales linearly with the number of consumers, and it eats hours every time an API shifts even slightly.
 
-When you change one microservice API, other services break. Engineers spend hours tracking affected services, writing similar fixes across repos, and coordinating deployments. This scales poorly.
+## What it actually does
 
-## What It Does
+1. **Reads the shape change.** Give it the old and new response body for an endpoint; Claude decides whether the difference is actually breaking and produces a structured list of what moved.
+2. **Walks the dependency graph.** `config/repos.json` records which services call which endpoints, so it knows exactly who's exposed.
+3. **Finds the exposure.** It pulls each affected repo and searches for the specific fields that changed.
+4. **Rewrites the affected lines.** Claude patches only what needs to change in each file — not a full rewrite.
+5. **Opens the pull requests.** A branch, commit, and PR per affected repo. You still review and merge; it just removes the busywork before that step.
 
-- Detects API changes using AI semantic analysis
-- Scans all repositories to find dependent services
-- Generates specific code fixes for each affected service
-- Creates pull requests automatically
-- You review and merge
-
-## Quick Start
+## Getting it running
 
 ```bash
 npm install
 cp .env.example .env
-# Add ANTHROPIC_API_KEY and GITHUB_TOKEN to .env
+# fill in ANTHROPIC_API_KEY and GITHUB_TOKEN
 
-npm run test        # Single-repo demo, no GitHub required
-npm run cross-repo  # Multi-repo analysis against config/repos.json
-npm run dashboard   # Web UI at localhost:3000
+npm run test        # one-repo walkthrough with mock data, no GitHub needed
+npm run cross-repo   # full pipeline against config/repos.json
+npm run dashboard    # browser UI on localhost:3000
 ```
 
-Requirements: Node.js 18+, an Anthropic API key, and (for PR automation) a GitHub token.
+Needs Node.js 18+, an Anthropic API key, and a GitHub token if you want it to open real PRs.
 
-## Example
+## A concrete example
 
-Before: `{ "userId": 1, "username": "john" }`
-After: `{ "user": { "id": 1, "name": "john" } }`
+Say an endpoint used to return:
+```json
+{ "userId": 1, "username": "john" }
+```
+and now returns:
+```json
+{ "user": { "id": 1, "name": "john" } }
+```
 
-ApiWatchdog detects this change, finds all services using `userId`, generates fixes changing `response.data.userId` to `response.data.user.id`, and creates PRs.
+ApiWatchdog flags `userId → user.id` and `username → user.name` as renames, tracks down every consumer file still reading `response.data.userId`, rewrites it to `response.data.user.id`, and opens a PR with the change in each repo that needed it.
 
-## Architecture
+## How the pieces fit together
 
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
@@ -88,19 +92,19 @@ ApiWatchdog detects this change, finds all services using `userId`, generates fi
                           in config/repos.json
 ```
 
-**Data flow:** change detected → dependency graph resolved → repos cloned/synced → affected files scanned → fixes generated per file → branch created → PR opened.
+Roughly, one run looks like: change comes in → dependency graph tells us who's affected → those repos get cloned or refreshed → each one is scanned for the fields in question → Claude drafts a fix per file → a branch and PR go out.
 
-### Core components
+### Where the logic lives
 
-- `lib/analyzer.js` — Claude integration: detects breaking changes, generates fixes
-- `lib/multi-repo-manager.js` — repo clone/sync, dependency graph, usage scanning
-- `lib/cross-repo-analyzer.js` — orchestrates the end-to-end workflow
-- `lib/github-integration.js` — branch creation, commits, PR automation via Octokit
-- `dashboard/` — Express web UI
+- `lib/analyzer.js` — the Claude calls: change detection and fix generation
+- `lib/multi-repo-manager.js` — cloning/pulling repos, building the dependency graph, scanning for field usage
+- `lib/cross-repo-analyzer.js` — ties the above together into one run
+- `lib/github-integration.js` — branches, commits, and PRs via Octokit
+- `dashboard/` — the Express + vanilla-JS UI for triggering runs and browsing history
 
-## Configuration
+## Setting up your repos
 
-Edit `config/repos.json`:
+`config/repos.json` is the source of truth for who provides what and who consumes it:
 
 ```json
 {
@@ -121,29 +125,29 @@ Edit `config/repos.json`:
 }
 ```
 
-Or run `npm run setup` for an interactive prompt that builds this file for you.
+`npm run setup` will walk you through building this interactively instead of hand-editing JSON.
 
-## Commands
+## Commands, in short
 
 ```bash
-npm run test        # Demo with mock before/after schemas, no GitHub required
-npm run cross-repo   # Analyze all configured repos (dry run by default)
-npm run cross-repo -- --apply  # Same, but actually opens PRs
-npm run dashboard    # Launch web interface
-npm run setup        # Interactive configuration
+npm run test                    # mock demo, no GitHub required
+npm run cross-repo              # dry run across configured repos
+npm run cross-repo -- --apply   # same, but actually opens PRs
+npm run dashboard                # web UI
+npm run setup                    # interactive config builder
 ```
 
-## Tech Stack
+## Under the hood
 
-- **AI:** Claude for semantic code analysis and fix generation
-- **Backend:** Node.js, Express, simple-git
-- **GitHub:** Octokit for PR automation
-- **Frontend:** Vanilla JS (no build step)
+- **AI:** Claude, for both the semantic diffing and the fix generation
+- **Backend:** Node.js + Express, simple-git for repo operations
+- **GitHub:** Octokit handles branches, commits, and PRs
+- **Frontend:** plain JS, no build step
 
-## Scaling
+## Where this can go
 
-Current: 2-10 repos, sequential processing. For more: add parallel processing, a persistent store for history/config, a job queue, and webhook-triggered analysis instead of manual/CLI triggers. The modular architecture supports this without refactoring the core pipeline.
+Right now it's built for a handful of repos processed one at a time. Beyond that, the natural next steps are parallelizing the per-repo work, moving config and history into a real datastore, adding a job queue, and triggering runs from webhooks instead of the CLI/dashboard — none of which requires touching the core pipeline.
 
-## Status
+## Current state
 
-Working scaffold with a functional demo, cross-repo pipeline, and PR automation. Bring your own repos in `config/repos.json` to try it end-to-end.
+Functional end to end: the demo, the cross-repo pipeline, and PR creation all work. Point `config/repos.json` at real repos and it'll do the rest.
